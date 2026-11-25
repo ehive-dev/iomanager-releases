@@ -120,6 +120,11 @@ pick_deb_from_release(){
   '
 }
 
+# confask includes locally edited files even when the packaged defaults are unchanged.
+install_iomanager() {
+  dpkg --no-force-confdef,confold --force-confask,confnew,confmiss --install "$1"
+}
+
 installed_version(){
   dpkg-query -W -f='${Version}\n' "$APP_NAME" 2>/dev/null || true
 }
@@ -197,21 +202,23 @@ DEB_FILE="${TMPDIR}/iomanager_${VER_CLEAN}_${ARCH_REQ}.deb"
 info "Lade: ${DEB_URL}"
 curl -fL --retry 3 --retry-delay 1 -o "$DEB_FILE" "$DEB_URL"
 
-dpkg-deb --info "$DEB_FILE" >/dev/null 2>&1 || { err "Ungültiges .deb"; exit 1; }
+if [[ "$(dpkg-deb -f "$DEB_FILE" Package)" != "$APP_NAME" ||
+      "$(dpkg-deb -f "$DEB_FILE" Version)" != "$VER_CLEAN" ||
+      "$(dpkg-deb -f "$DEB_FILE" Architecture)" != "$ARCH_REQ" ]]; then
+  err "Das heruntergeladene Paket passt nicht zu ioManager, Version oder Architektur."
+  exit 1
+fi
 
 # Service sauber stoppen (wichtig: list-units zeigt ggf. inactive nicht an)
 systemctl stop "${APP_NAME}.service" 2>/dev/null || true
 
 info "Installiere Paket ..."
-set +e
-dpkg -i "$DEB_FILE"
-RC=$?
-set -e
-if [[ $RC -ne 0 ]]; then
+if ! install_iomanager "$DEB_FILE"; then
   warn "dpkg -i scheiterte — versuche apt --fix-broken"
   apt-get update -y
-  apt-get -f install -y
-  dpkg -i "$DEB_FILE"
+  # Other packages involved in dependency repair retain their local configuration.
+  apt-get -o Dpkg::Options::=--force-confold --no-remove -f install -y
+  install_iomanager "$DEB_FILE"
 fi
 ok "Installiert: ${APP_NAME} ${VER_CLEAN}"
 
