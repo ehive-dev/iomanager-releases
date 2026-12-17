@@ -6,7 +6,7 @@
     "iomanger",
     "iomanager"
   ],
-  "version": "1.1.2",
+  "version": "1.1.4",
   "summary": "DI1 und DI2 getrennt beobachten und über HTTP abfragen.",
   "description": "Zeigt Zustände und Verläufe beider Digitaleingänge, bietet CSV-Exporte und eine rückwärtskompatible HTTP-API. Übernimmt beim Laden den gespeicherten SmartHub-Skin (hell/dunkel).",
   "download": {
